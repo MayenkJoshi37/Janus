@@ -68,10 +68,12 @@ class WakeConfig(_StrictModel):
 
 class LLMConfig(_StrictModel):
     provider: LLMProvider = "ollama"
-    model: str = "llama3.2"
+    model: str = "gemma4:e4b-it-qat"
     base_url: str | None = None
     api_key_ref: str | None = None
-    timeout_seconds: int = Field(default=60, ge=5, le=600)
+    num_ctx: int | None = Field(default=8192, ge=512, le=131_072)
+    temperature: float = Field(default=0.1, ge=0.0, le=1.5)
+    timeout_seconds: int = Field(default=90, ge=5, le=600)
 
 
 class GitConfig(_StrictModel):
