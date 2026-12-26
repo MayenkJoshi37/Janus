@@ -33,6 +33,8 @@ DEFAULT_GITIGNORE = """# Janus runtime & sensitive files (do NOT commit)
 state/cache/
 state/inbox/
 state/cursors/
+state/handoffs/
+state/actions/
 state/BRIEFING.md
 state/usage.jsonl
 state/pause.json
@@ -234,6 +236,14 @@ class JanusPaths:
         return self.state_dir / "cursors"
 
     @property
+    def handoffs_dir(self) -> Path:
+        return self.state_dir / "handoffs"
+
+    @property
+    def actions_dir(self) -> Path:
+        return self.state_dir / "actions"
+
+    @property
     def index_dir(self) -> Path:
         return self.root / ".index"
 
@@ -258,6 +268,8 @@ class JanusPaths:
             self.inbox_dir,
             self.cache_dir,
             self.cursors_dir,
+            self.handoffs_dir,
+            self.actions_dir,
             self.index_dir,
         )
 

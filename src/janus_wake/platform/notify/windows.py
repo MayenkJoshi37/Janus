@@ -122,9 +122,9 @@ def unregister_protocol_handler() -> tuple[bool, str]:
 def launch_triage_terminal(item_id: str | None = None) -> bool:
     """Open Windows Terminal (if installed) or default console host running ``janus triage``."""
     exe = str(Path(sys.executable).resolve())
-    args = [exe, "-m", "janus_wake.cli.app", "look-ahead"]
+    args = [exe, "-m", "janus_wake.cli.app", "triage"]
     if item_id:
-        args.extend(["--days", "7"])
+        args.extend(["--item", item_id])
     wt = shutil.which("wt")
     try:
         if wt:

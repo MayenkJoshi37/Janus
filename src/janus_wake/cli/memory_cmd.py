@@ -325,9 +325,19 @@ def status_command(
             for i in active_items
             if i.status == "active" and (now - i.updated_at) >= timedelta(days=7)
         ]
+        due_snoozed = [
+            i
+            for i in active_items
+            if i.status == "snoozed"
+            and i.snoozed_until is not None
+            and i.snoozed_until <= now
+        ]
+        backlog_items = [
+            i for i in active_items if i.status == "backlog" and not i.graveyard_candidate
+        ]
         graveyard = [i for i in active_items if i.graveyard_candidate]
         typer.echo("")
-        if not stale and not graveyard:
+        if not stale and not due_snoozed and not backlog_items and not graveyard:
             typer.echo(say("honest_clean", mode))
             return
         if stale:
@@ -335,8 +345,23 @@ def status_command(
             for item in stale:
                 age_days = (now - item.updated_at).days
                 typer.echo(f"  [{item.id}] P{item.priority} {item.title} ({age_days}d old)")
+        if due_snoozed:
+            typer.echo(f"Due/overdue snoozed items: {len(due_snoozed)}")
+            for item in due_snoozed:
+                when = item.snoozed_until.isoformat() if item.snoozed_until else "?"
+                typer.echo(f"  [{item.id}] P{item.priority} {item.title} (was due {when})")
+        if backlog_items:
+            typer.echo(f"Backlog items (1-2x deferred): {len(backlog_items)}")
+            for item in backlog_items:
+                typer.echo(
+                    f"  [{item.id}] P{item.priority} {item.title} ({item.backlog_count}x)"
+                )
         if graveyard:
             typer.echo(f"Graveyard candidates (3x+ backlog): {len(graveyard)}")
             for item in graveyard:
                 prompt = say("graveyard_prompt", mode, count=item.backlog_count)
                 typer.echo(f"  [{item.id}] {item.title} — {prompt}")
+        hint = "Next: run `janus triage` to act on open loops"
+        if graveyard or backlog_items:
+            hint += " or `janus nuke` to dismiss graveyard candidates"
+        typer.echo(f"{hint}.")

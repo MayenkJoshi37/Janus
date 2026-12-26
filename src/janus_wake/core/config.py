@@ -110,6 +110,35 @@ class CollectorConfig(_StrictModel):
         return self
 
 
+class ActionConfig(_StrictModel):
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_from: str | None = None
+    smtp_password_ref: str = "SMTP_PASSWORD"
+    smtp_use_tls: bool = True
+    handoff_command: list[str] | None = None
+    handoff_clipboard: bool = True
+    snooze_default_hours: int = Field(default=4, ge=1, le=720)
+    auto_commit_actions: bool = True
+
+    @field_validator("smtp_username", "smtp_from")
+    @classmethod
+    def check_no_header_newlines(cls, value: str | None) -> str | None:
+        if value is not None and ("\r" in value or "\n" in value):
+            raise ValueError("SMTP header fields must not contain CR or LF characters")
+        return value
+
+    @field_validator("handoff_command")
+    @classmethod
+    def check_handoff_command(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        if not value or not value[0].strip():
+            raise ValueError("actions.handoff_command must specify a non-empty executable")
+        return value
+
+
 class JanusConfig(_StrictModel):
     schema_version: Literal["1"] = "1"
     user: UserMeta = Field(default_factory=UserMeta)
@@ -118,6 +147,7 @@ class JanusConfig(_StrictModel):
     llm: LLMConfig = Field(default_factory=LLMConfig)
     git: GitConfig = Field(default_factory=GitConfig)
     notifications: NotificationConfig = Field(default_factory=NotificationConfig)
+    actions: ActionConfig = Field(default_factory=ActionConfig)
     collectors: dict[str, CollectorConfig] = Field(default_factory=dict)
 
 

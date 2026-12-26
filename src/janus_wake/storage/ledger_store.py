@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -94,11 +95,13 @@ class LedgerStore:
         *,
         actor: WriteActor = "system",
         render_view: bool = True,
+        acquire_lock: bool = True,
     ) -> Path:
         """Persist ``item`` atomically (moving between active/archive safely) and update view."""
         rel_path = self._rel_path_for(item)
         meta = item.model_dump(mode="json", exclude={"body"})
-        with file_lock(self.paths.lock_file):
+        lock_ctx = file_lock(self.paths.lock_file) if acquire_lock else nullcontext()
+        with lock_ctx:
             old_path = self._find_path(item.id)
             dest = self.fs.write_markdown(actor, rel_path, meta, item.body)
             if old_path is not None and old_path.resolve() != dest.resolve():

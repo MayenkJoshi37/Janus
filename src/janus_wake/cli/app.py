@@ -29,6 +29,11 @@ from janus_wake.cli.schedule_cmd import (
     protocol_command,
     schedule_app,
 )
+from janus_wake.cli.triage_cmd import (
+    nuke_command,
+    procrastinate_command,
+    triage_command,
+)
 from janus_wake.cli.wake_cmd import wake_command
 
 app = typer.Typer(
@@ -85,6 +90,17 @@ app.command(name="collect", help="Run enabled deterministic collectors ($0, zero
 app.command(name="wake", help="Compile state/BRIEFING.md and run the empty-wake gate.")(
     wake_command
 )
+app.command(name="triage", help="Launch interactive Textual Triage TUI for open loops.")(
+    triage_command
+)
+app.command(
+    name="procrastinate",
+    help="Defer an item (backlog/snooze) or report procrastinated loops.",
+)(procrastinate_command)
+app.command(
+    name="nuke",
+    help="Dismiss a specific item or purge graveyard candidates to archive.",
+)(nuke_command)
 app.command(name="pause", help="Pause scheduled wakes and notifications (default 24h).")(
     pause_command
 )
