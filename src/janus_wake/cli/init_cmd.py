@@ -45,7 +45,12 @@ class InitResult:
     git_initialized: bool
 
 
-def _render_identity_md(name: str, focus: str, seeded_names: list[str]) -> str:
+def _render_identity_md(
+    name: str,
+    focus: str,
+    seeded_names: list[str],
+    extra: str = "",
+) -> str:
     now_iso = utc_now().isoformat()
     lines = [
         "---",
@@ -63,6 +68,8 @@ def _render_identity_md(name: str, focus: str, seeded_names: list[str]) -> str:
         "*(Human-only write tier. Janus submits suggested edits to `memory/proposals/`.)*",
         "",
     ]
+    if extra:
+        lines.extend(["## Additional Context", "", extra, ""])
     if seeded_names:
         lines.extend(["## Seeded Reference Documents", ""])
         for doc in seeded_names:
@@ -130,6 +137,7 @@ def initialize_brain(
     working_style: str = "",
     projects: list[str] | None = None,
     humor: HumorMode = "subtle",
+    extra: str = "",
     seed_files: list[Path] | None = None,
     force: bool = False,
     init_git: bool = True,
@@ -189,7 +197,10 @@ def initialize_brain(
 
     # 3. Core human-owned identity & preferences.
     if not paths.identity_file.exists() or force:
-        atomic_write_text(paths.identity_file, _render_identity_md(name, focus, seeded_names))
+        atomic_write_text(
+            paths.identity_file,
+            _render_identity_md(name, focus, seeded_names, extra=extra),
+        )
         created.append(paths.identity_file)
     else:
         skipped.append(paths.identity_file)
@@ -263,6 +274,13 @@ def init_command(
             help="Personality mode: off | subtle | dry.",
         ),
     ] = None,
+    extra: Annotated[
+        str | None,
+        typer.Option(
+            "--extra",
+            help="Optional free-form notes about you, your work, or how Janus should run.",
+        ),
+    ] = None,
     from_file: Annotated[
         list[Path] | None,
         typer.Option(
@@ -284,23 +302,38 @@ def init_command(
         bool, typer.Option("--force", help="Overwrite existing scaffold files.")
     ] = False,
 ) -> None:
-    """Scaffold a clean ~/.janus/ brain with 5 starter questions."""
+    """Scaffold a clean ~/.janus/ brain with quick onboarding questions."""
     if not non_interactive:
-        typer.echo("Janus quick setup (5 questions — press Enter to skip any):")
+        typer.echo("Janus quick setup (press Enter to skip any question):")
         if name is None:
-            name = typer.prompt("1/5 Name or handle", default="")
+            name = typer.prompt("1/6 What should Janus call you? (name or handle)", default="")
         if focus is None:
-            focus = typer.prompt("2/5 Current role or main focus", default="")
+            focus = typer.prompt(
+                "2/6 What are you mainly working on right now? "
+                "(e.g. CS student, backend dev, building an app)",
+                default="",
+            )
         if working_style is None:
             working_style = typer.prompt(
-                "3/5 Working style & hard boundaries", default=""
+                "3/6 How do you like to work & any hard boundaries? "
+                "(e.g. short bullets, no pings after 10pm)",
+                default="",
             )
         if projects is None:
             projects = typer.prompt(
-                "4/5 Active projects (comma-separated)", default=""
+                "4/6 Active projects to track? (comma-separated, e.g. Janus, Portfolio)",
+                default="",
             )
         if humor is None:
-            humor = typer.prompt("5/5 Humor mode (off | subtle | dry)", default="subtle")
+            humor = typer.prompt(
+                "5/6 Tone — off (plain), subtle (light wit), or dry (sarcastic)?",
+                default="subtle",
+            )
+        if extra is None:
+            extra = typer.prompt(
+                "6/6 Anything else about you, your work, or how you want Janus to run? (optional)",
+                default="",
+            )
 
     resolved_humor = (humor or "subtle").strip().lower()
     if resolved_humor not in _VALID_HUMOR:
@@ -317,6 +350,7 @@ def init_command(
         working_style=(working_style or "").strip(),
         projects=project_list,
         humor=resolved_humor,  # type: ignore[arg-type]
+        extra=(extra or "").strip(),
         seed_files=list(from_file or ()),
         force=force,
         init_git=not no_git,

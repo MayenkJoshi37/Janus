@@ -36,6 +36,8 @@ def test_init_non_interactive_with_md_seed_and_pdf_warning(tmp_path: Path) -> No
             "Janus, Alpha App",
             "--humor",
             "off",
+            "--extra",
+            "Keep wake digests short; prefer Ollama offline.",
             "--from-file",
             str(seed_md),
             "--from-file",
@@ -59,7 +61,9 @@ def test_init_non_interactive_with_md_seed_and_pdf_warning(tmp_path: Path) -> No
     cfg = load_config(paths.config_file)
     assert cfg.user.name == "Jane"
     assert cfg.humor == "off"
-    assert "resume.md" in paths.identity_file.read_text(encoding="utf-8")
+    identity_text = paths.identity_file.read_text(encoding="utf-8")
+    assert "resume.md" in identity_text
+    assert "Keep wake digests short; prefer Ollama offline." in identity_text
     assert "resume.pdf" in result.output
 
 
