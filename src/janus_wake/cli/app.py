@@ -19,6 +19,7 @@ from janus_wake.cli.memory_cmd import (
     search_command,
     status_command,
 )
+from janus_wake.cli.wake_cmd import wake_command
 
 app = typer.Typer(
     name="janus",
@@ -70,6 +71,9 @@ app.command(name="cache-purge", help="Purge ephemeral collector cache files in s
 )
 app.command(name="collect", help="Run enabled deterministic collectors ($0, zero LLM).")(
     collect_command
+)
+app.command(name="wake", help="Compile state/BRIEFING.md and run the empty-wake gate.")(
+    wake_command
 )
 app.add_typer(collector_app, name="collector")
 

@@ -11,6 +11,7 @@ import typer
 from janus_wake.core.config import HumorMode, load_config
 from janus_wake.core.paths import JanusPaths, utc_now
 from janus_wake.core.persona import say
+from janus_wake.engine.tokens import TokenLedger
 from janus_wake.models.ledger import LedgerItem
 from janus_wake.storage.brain_fs import BrainFS
 from janus_wake.storage.cache_store import CacheStore
@@ -290,6 +291,18 @@ def status_command(
     typer.echo(
         f"Runtime: {inbox_files} inbox delta(s), {len(cursors)} cursor(s), "
         f"{cache_files} cache entry(ies), git={'yes' if git.is_repo() else 'no'}"
+    )
+    usage = TokenLedger(paths.usage_ledger_file)
+    totals = usage.totals()
+    spent_today = usage.daily_spent()
+    daily_cap = (
+        load_config(paths.config_file).wake.max_daily_tokens if paths.config_file.exists() else 0
+    )
+    cap_label = f"/{daily_cap}" if daily_cap else ""
+    typer.echo(
+        f"Tokens:  {spent_today}{cap_label} spent today | "
+        f"{totals['short_circuits']} empty wake(s) skipped "
+        f"(~{totals['total_saved_tokens']} tokens saved)"
     )
 
     if honest:
