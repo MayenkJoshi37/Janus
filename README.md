@@ -8,9 +8,10 @@ Janus is a local-first, human-editable, harness-agnostic memory runtime and cont
 
 ## Status
 
-**Milestone 1 — Markdown Brain, Disposable SQLite FTS5 Index, Git Ops & Core CLI** (complete):
+**Milestone 2 — Collector Runtime & First Two Built-in Collectors** (complete):
 - **M0:** Unified `~/.janus/` layout, Windows-safe paths/ULIDs, `PermissionGuard`, atomic writes & locking, strict Pydantic v2 configs/contracts, `SecretStore`, `CursorStore`, `CacheStore`, and progressive 6-question `janus init` (optional `--from-file` & `--extra`).
 - **M1:** Permission-gated `BrainFS` (Markdown + YAML frontmatter), canonical per-item `LedgerStore` + auto-rendered `state/ledger.md`, disposable SQLite FTS5 `IndexDB` (self-check + safe query sanitizer), path-scoped `GitOps`, and core CLI (`note`, `search`, `status --honest`, `diff`, `revert`, `look-back`, `look-ahead`, `gatekeep`, `gaslight`/`reindex`, `amnesia`/`cache-purge`).
+- **M2:** Hardened Collector JSON v1 runner (timeouts, bounded stdout, minimal env + scoped `secret_env`, durable dedup ring outside `.index/`), deterministic noise filter & salience scorer, opt-in `notes` (normalized hash vault scan) and `github` (`gh api` + ETag 304 + `resolve` op) collectors, `janus collector` / `janus collect` CLI, and a real non-Python PowerShell fixture plugin test suite.
 
 ## Locked Architecture Decisions
 

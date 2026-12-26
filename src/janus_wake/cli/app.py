@@ -5,6 +5,7 @@ from __future__ import annotations
 import typer
 
 from janus_wake import __version__
+from janus_wake.cli.collector_cmd import collect_command, collector_app
 from janus_wake.cli.gatekeep_cmd import gatekeep_command
 from janus_wake.cli.init_cmd import init_command
 from janus_wake.cli.memory_cmd import (
@@ -67,6 +68,10 @@ app.command(name="reindex", help="Rebuild .index/janus.db cleanly from Markdown 
 app.command(name="cache-purge", help="Purge ephemeral collector cache files in state/cache/.")(
     cache_purge_command
 )
+app.command(name="collect", help="Run enabled deterministic collectors ($0, zero LLM).")(
+    collect_command
+)
+app.add_typer(collector_app, name="collector")
 
 # Mythology & dry-wit aliases
 _FUN = "Aliases & Fun"

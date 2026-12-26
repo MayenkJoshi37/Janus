@@ -21,27 +21,66 @@ class CursorStore:
         safe_id = validate_filename_component(collector_id, max_length=64)
         return self.cursors_dir / f"{safe_id}.json"
 
-    def load(self, collector_id: str) -> dict[str, Any]:
-        """Return stored cursor dict for ``collector_id`` (empty dict if none exists)."""
+    def _load_envelope(self, collector_id: str) -> dict[str, Any]:
         path = self._path_for(collector_id)
         if not path.exists():
             return {}
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError(f"Corrupt cursor file {path}: expected JSON object")
-        cursor = data.get("cursor", {})
+        return data
+
+    def load(self, collector_id: str) -> dict[str, Any]:
+        """Return stored plugin cursor dict for ``collector_id`` (empty dict if none exists)."""
+        cursor = self._load_envelope(collector_id).get("cursor", {})
         return cursor if isinstance(cursor, dict) else {}
 
-    def save(self, collector_id: str, cursor: dict[str, Any]) -> Path:
-        """Atomically persist ``cursor`` under advisory lock."""
+    def load_meta(self, collector_id: str) -> dict[str, Any]:
+        """Return Janus-owned metadata (dedup hashes, health, last run) for ``collector_id``."""
+        meta = self._load_envelope(collector_id).get("meta", {})
+        return meta if isinstance(meta, dict) else {}
+
+    def save(
+        self,
+        collector_id: str,
+        cursor: dict[str, Any],
+        *,
+        meta: dict[str, Any] | None = None,
+    ) -> Path:
+        """Atomically persist ``cursor`` (and optional Janus ``meta``) under advisory lock."""
         path = self._path_for(collector_id)
-        payload = {
-            "schema_version": "1",
-            "collector_id": collector_id,
-            "updated_at": utc_now().isoformat(),
-            "cursor": cursor,
-        }
         with file_lock(self.lock_path):
+            if meta is None and path.exists():
+                existing_meta = self._load_envelope(collector_id).get("meta", {})
+                resolved_meta = existing_meta if isinstance(existing_meta, dict) else {}
+            else:
+                resolved_meta = meta or {}
+            payload = {
+                "schema_version": "1",
+                "collector_id": collector_id,
+                "updated_at": utc_now().isoformat(),
+                "cursor": cursor,
+                "meta": resolved_meta,
+            }
+            atomic_write_json(path, payload)
+        return path
+
+    def save_meta(self, collector_id: str, meta: dict[str, Any]) -> Path:
+        """Update only Janus-owned metadata while leaving plugin cursor untouched."""
+        with file_lock(self.lock_path):
+            path = self._path_for(collector_id)
+            existing_cursor: dict[str, Any] = {}
+            if path.exists():
+                raw_cursor = self._load_envelope(collector_id).get("cursor", {})
+                if isinstance(raw_cursor, dict):
+                    existing_cursor = raw_cursor
+            payload = {
+                "schema_version": "1",
+                "collector_id": collector_id,
+                "updated_at": utc_now().isoformat(),
+                "cursor": existing_cursor,
+                "meta": meta,
+            }
             atomic_write_json(path, payload)
         return path
 
