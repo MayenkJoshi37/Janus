@@ -36,6 +36,7 @@ from janus_wake.engine.llm.base import (
     extract_json_object,
 )
 from janus_wake.engine.tokens import TokenLedger
+from janus_wake.engine.triggers import check_scheduled_wake_guard
 from janus_wake.models.ledger import CLOSED_STATUSES, LedgerItem
 from janus_wake.models.memory import ProposalFrontmatter, SemanticFrontmatter
 from janus_wake.models.wake import (
@@ -295,6 +296,8 @@ def run_wake(
     adapter: LLMAdapter | None = None,
     project: str | None = None,
     max_tokens: int | None = None,
+    respect_guards: bool = False,
+    notify: bool = False,
     now: datetime | None = None,
 ) -> WakeOutcome:
     """Execute one full Loop 2 wake cycle with strict gating, safety, and Git auto-commit."""
@@ -309,6 +312,28 @@ def run_wake(
         )
     )
     token_ledger = TokenLedger(paths.usage_ledger_file)
+
+    # 0. Scheduled wake guards: touch-grass pause, quiet hours, cooldown.
+    if respect_guards:
+        skip_reason = check_scheduled_wake_guard(paths, cfg, now=current)
+        if skip_reason is not None:
+            empty_briefing = CompiledBriefing(
+                should_wake=False,
+                reason=skip_reason,
+                markdown="",
+                estimated_tokens=0,
+                max_tokens=max_tokens or cfg.wake.max_wake_tokens,
+                estimated_saved_tokens=0,
+                compiled_at=current,
+            )
+            return WakeOutcome(
+                briefing=empty_briefing,
+                summary=WakeRunSummary(
+                    started_at=current,
+                    short_circuited=True,
+                    notes=[skip_reason],
+                ),
+            )
 
     briefing = compile_briefing(
         paths,
@@ -454,6 +479,14 @@ def run_wake(
     notes = list(apply_res.notes)
     if plan.summary:
         notes.insert(0, plan.summary)
+
+    if notify and cfg.notifications.enabled and apply_res.applied > 0:
+        from janus_wake.platform.notify.base import get_notifier, is_within_quiet_hours
+
+        if not is_within_quiet_hours(cfg.notifications.quiet_hours, current.astimezone()):
+            uri = "janus://triage" if cfg.notifications.click_to_launch else None
+            msg = f"{apply_res.applied} update(s) ready. Run `janus look-ahead` or `janus triage`."
+            get_notifier().send("Janus Wake Digest", msg, protocol_uri=uri)
 
     return WakeOutcome(
         briefing=briefing,

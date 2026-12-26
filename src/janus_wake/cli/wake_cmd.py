@@ -45,6 +45,13 @@ def wake_command(
         str | None,
         typer.Option("--model", help="Override LLM model name for this wake."),
     ] = None,
+    scheduled: Annotated[
+        bool,
+        typer.Option(
+            "--scheduled",
+            help="Respect touch-grass pause, quiet hours, cooldown, and send digest toast.",
+        ),
+    ] = False,
     show_markdown: Annotated[
         bool,
         typer.Option("--print", help="Print the compiled BRIEFING.md to stdout."),
@@ -91,7 +98,14 @@ def wake_command(
             typer.echo(briefing.markdown)
         return
 
-    outcome = run_wake(paths, config=cfg, project=project, max_tokens=max_tokens)
+    outcome = run_wake(
+        paths,
+        config=cfg,
+        project=project,
+        max_tokens=max_tokens,
+        respect_guards=scheduled,
+        notify=scheduled,
+    )
     summary = outcome.summary
 
     if summary.short_circuited and outcome.error is None:

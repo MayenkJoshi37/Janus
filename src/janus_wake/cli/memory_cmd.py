@@ -191,7 +191,19 @@ def look_ahead_command(
             flag = " [graveyard-candidate]" if item.graveyard_candidate else ""
             typer.echo(f"  [{item.id}] P{item.priority} {item.title} ({item.backlog_count}x){flag}")
 
-    typer.echo("\n(Calendar .ics preview arrives in Milestone 5.)")
+    from janus_wake.engine.briefing import load_pending_deltas
+
+    cal_events = [
+        d
+        for d in load_pending_deltas(paths)
+        if d.item.kind == "ics_event" and d.item.timestamp <= horizon
+    ]
+    if cal_events:
+        cal_events.sort(key=lambda d: d.item.timestamp)
+        typer.echo(f"\nUpcoming calendar events ({len(cal_events)}):")
+        for evt in cal_events[:10]:
+            when = evt.item.timestamp.strftime("%Y-%m-%d %H:%M UTC")
+            typer.echo(f"  - {when}: {evt.item.title}")
 
 
 def reindex_command(home: HomeOpt = None) -> None:

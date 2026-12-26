@@ -91,7 +91,7 @@ def enable_collector(
     paths = _load_brain(home)
     cfg = load_config(paths.config_file)
     if collector_id not in cfg.collectors:
-        if collector_id in {"notes", "github"}:
+        if collector_id in {"notes", "github", "ics", "imap"}:
             cfg.collectors[collector_id] = CollectorConfig(enabled=True, type="builtin")
         else:
             typer.echo(f"Collector '{collector_id}' not found in janus.yaml.", err=True)

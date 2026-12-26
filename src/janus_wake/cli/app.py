@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
+
 import typer
 
 from janus_wake import __version__
@@ -18,6 +22,12 @@ from janus_wake.cli.memory_cmd import (
     revert_command,
     search_command,
     status_command,
+)
+from janus_wake.cli.schedule_cmd import (
+    notify_app,
+    pause_command,
+    protocol_command,
+    schedule_app,
 )
 from janus_wake.cli.wake_cmd import wake_command
 
@@ -75,7 +85,13 @@ app.command(name="collect", help="Run enabled deterministic collectors ($0, zero
 app.command(name="wake", help="Compile state/BRIEFING.md and run the empty-wake gate.")(
     wake_command
 )
+app.command(name="pause", help="Pause scheduled wakes and notifications (default 24h).")(
+    pause_command
+)
+app.command(name="protocol", hidden=True)(protocol_command)
 app.add_typer(collector_app, name="collector")
+app.add_typer(schedule_app, name="schedule")
+app.add_typer(notify_app, name="notifications")
 
 # Mythology & dry-wit aliases
 _FUN = "Aliases & Fun"
@@ -100,9 +116,29 @@ app.command(
     rich_help_panel=_FUN,
     help="Alias for cache-purge: evict state/cache/ immediately.",
 )(cache_purge_command)
+app.command(
+    name="touch-grass",
+    rich_help_panel=_FUN,
+    help="Alias for pause: silence wakes & pings for 24h (or --resume).",
+)(pause_command)
+
+
+def _safe_stdio_for_pythonw() -> None:
+    """Prevent AttributeError when Windows Task Scheduler runs pythonw.exe (stdout=None)."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    home = Path(os.environ.get("JANUS_HOME") or (Path.home() / ".janus"))
+    log_path = home / ".index" / "scheduled.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    stream = log_path.open("a", encoding="utf-8", errors="replace")
+    if sys.stdout is None:
+        sys.stdout = stream
+    if sys.stderr is None:
+        sys.stderr = stream
 
 
 def main() -> None:
+    _safe_stdio_for_pythonw()
     app()
 
 

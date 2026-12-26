@@ -50,6 +50,16 @@ _MESSAGES: dict[str, dict[HumorMode, str]] = {
         "subtle": "Zero open loops nagging you. Suspiciously clean.",
         "dry": "Nothing overdue and no graveyard candidates. Did you actually finish your work?",
     },
+    "touch_grass_on": {
+        "off": "Paused scheduled wakes and notifications until {until}.",
+        "subtle": "Pausing wakes and pings until {until}. Go enjoy outside.",
+        "dry": "Wakes and pings muted until {until}. Please actually leave the keyboard.",
+    },
+    "touch_grass_off": {
+        "off": "Resumed scheduled wakes and notifications.",
+        "subtle": "Back online. Quietly watching the door again.",
+        "dry": "Welcome back from the sun. Resuming wakes.",
+    },
 }
 
 

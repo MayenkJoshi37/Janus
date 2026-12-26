@@ -44,8 +44,8 @@ def test_notes_collector_baselines_then_detects_create_update_crlf_and_delete(
     resp3 = collect_notes(req3)
     assert resp3.items == []
 
-    # Real edit + new file -> note_updated + note_created.
-    note_a.write_text("# Alpha Note\nUpdated body.\n", encoding="utf-8")
+    # Real edit (different content/length avoids NTFS same-tick mtime collision) + new file.
+    note_a.write_text("# Alpha Note\nUpdated body with new details.\n", encoding="utf-8")
     note_b = vault / "beta.md"
     note_b.write_text("# Beta\nSecond note.\n", encoding="utf-8")
     req4 = req1.model_copy(update={"cursor": resp3.next_cursor})

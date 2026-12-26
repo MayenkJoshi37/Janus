@@ -8,12 +8,15 @@ Janus is a local-first, human-editable, harness-agnostic memory runtime and cont
 
 ## Status
 
-**Milestone 4 — Wake Engine & Thin `httpx` LLM Adapters** (complete):
+**Milestone 5 — `.ics` Calendar, IMAP Email, OS Scheduling & Notifications** (complete):
 - **M0:** Unified `~/.janus/` layout, Windows-safe paths/ULIDs, `PermissionGuard`, atomic writes & locking, strict Pydantic v2 configs/contracts, `SecretStore`, `CursorStore`, `CacheStore`, and progressive 6-question `janus init` (optional `--from-file` & `--extra`).
 - **M1:** Permission-gated `BrainFS` (Markdown + YAML frontmatter), canonical per-item `LedgerStore` + auto-rendered `state/ledger.md`, disposable SQLite FTS5 `IndexDB` (self-check + safe query sanitizer), path-scoped `GitOps`, and core CLI (`note`, `search`, `status --honest`, `diff`, `revert`, `look-back`, `look-ahead`, `gatekeep`, `gaslight`/`reindex`, `amnesia`/`cache-purge`).
 - **M2:** Hardened Collector JSON v1 runner (timeouts, bounded stdout, minimal env + scoped `secret_env`, durable dedup ring outside `.index/`), deterministic noise filter & salience scorer, opt-in `notes` (normalized hash vault scan) and `github` (`gh api` + ETag 304 + `resolve` op) collectors, `janus collector` / `janus collect` CLI, and a real non-Python PowerShell fixture plugin test suite.
 - **M3:** Local token estimator & JSONL `TokenLedger` (tracks daily spend & short-circuit savings), deterministic `BRIEFING.md` compiler (hard `max_wake_tokens` budget, salience ranking, explicit overflow summary, `<untrusted_delta>` delimiter escaping, project filter), empty-wake gate (also wakes for due snoozed items), and `janus wake --dry-run`.
 - **M4:** Thin `httpx` adapters for Ollama (`num_ctx: 8192`, `think: false`, loopback `trust_env=False`), OpenAI-compatible, Anthropic, and Gemini (`x-goog-api-key` header), `<think>`/fence JSON extractor, Loop 2 `run_wake()` orchestrator with strict `WakePlan` validation, anti-injection ledger close guard (requires matching `op="resolve"` delta), daily token cap circuit-breaker, inbox consumption (keeping overflow deltas), FTS5 rebuild, and path-scoped Git auto-commit.
+- **M5:** Read-only `.ics` collector (ETag caching, `RRULE`/`EXDATE` + `tzdata` DST expansion, secret feed URL redaction), universal IMAP collector (`UIDVALIDITY` reset lookback cap, `BODY.PEEK[]`, MIME/HTML stripping, attachment metadata-only, bulk-mail tagging), native OS schedulers (Windows Task Scheduler XML with `InteractiveToken`/`StartWhenAvailable`/`IgnoreNew`/`pythonw`, macOS `launchd`, Linux `systemd --user`), passive toast notifier (+ opt-in HKCU `janus://triage` allowlisted handler), quiet hours, cooldown, and `janus touch-grass` (`pause`).
+
+> **Outlook / Microsoft 365 Note:** Gmail and iCloud work with App Passwords over IMAP. Microsoft disabled Basic Auth IMAP for consumer Outlook and most Microsoft 365 org accounts (requiring OAuth2), which is out of scope for v1.
 
 ## Locked Architecture Decisions
 

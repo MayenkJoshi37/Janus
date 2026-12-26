@@ -11,6 +11,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from janus_wake.collectors.builtin.github import collect_github
+from janus_wake.collectors.builtin.ics import collect_ics
+from janus_wake.collectors.builtin.imap_mail import collect_imap
 from janus_wake.collectors.builtin.notes import collect_notes
 from janus_wake.collectors.filter import NoiseFilterConfig, compute_salience, filter_and_dedup
 from janus_wake.core.config import CollectorConfig, JanusConfig, PermissionsConfig
@@ -250,6 +252,18 @@ class CollectorRunner:
             return collect_notes(request)
         if collector_id == "github":
             return collect_github(
+                request,
+                env_overrides=secret_env_values or None,
+                timeout_seconds=cfg.timeout_seconds,
+            )
+        if collector_id == "ics":
+            return collect_ics(
+                request,
+                env_overrides=secret_env_values or None,
+                timeout_seconds=cfg.timeout_seconds,
+            )
+        if collector_id == "imap":
+            return collect_imap(
                 request,
                 env_overrides=secret_env_values or None,
                 timeout_seconds=cfg.timeout_seconds,

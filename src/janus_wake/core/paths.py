@@ -35,6 +35,7 @@ state/inbox/
 state/cursors/
 state/BRIEFING.md
 state/usage.jsonl
+state/pause.json
 *.lock
 *.tmp
 Thumbs.db
@@ -199,6 +200,10 @@ class JanusPaths:
     @property
     def usage_ledger_file(self) -> Path:
         return self.state_dir / "usage.jsonl"
+
+    @property
+    def pause_file(self) -> Path:
+        return self.state_dir / "pause.json"
 
     @property
     def ledger_overview_file(self) -> Path:
