@@ -12,6 +12,7 @@ from janus_wake import __version__
 from janus_wake.cli.collector_cmd import collect_command, collector_app
 from janus_wake.cli.gatekeep_cmd import gatekeep_command
 from janus_wake.cli.init_cmd import init_command
+from janus_wake.cli.mcp_cmd import mcp_command
 from janus_wake.cli.memory_cmd import (
     cache_purge_command,
     diff_command,
@@ -103,6 +104,9 @@ app.command(
 )(nuke_command)
 app.command(name="pause", help="Pause scheduled wakes and notifications (default 24h).")(
     pause_command
+)
+app.command(name="mcp", help="Start the stdio MCP server (logs strictly to stderr/file).")(
+    mcp_command
 )
 app.command(name="protocol", hidden=True)(protocol_command)
 app.add_typer(collector_app, name="collector")
