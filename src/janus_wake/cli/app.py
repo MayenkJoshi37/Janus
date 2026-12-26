@@ -5,7 +5,19 @@ from __future__ import annotations
 import typer
 
 from janus_wake import __version__
+from janus_wake.cli.gatekeep_cmd import gatekeep_command
 from janus_wake.cli.init_cmd import init_command
+from janus_wake.cli.memory_cmd import (
+    cache_purge_command,
+    diff_command,
+    look_ahead_command,
+    look_back_command,
+    note_command,
+    reindex_command,
+    revert_command,
+    search_command,
+    status_command,
+)
 
 app = typer.Typer(
     name="janus",
@@ -34,9 +46,51 @@ def root_callback(
     """Two-faced local memory runtime: deterministic collectors, scheduled reasoning."""
 
 
-app.command(name="init", help="Initialize ~/.janus/ with 5 quick questions and optional doc seed.")(
-    init_command
+# Core commands
+app.command(name="init", help="Initialize ~/.janus/ with quick onboarding questions.")(init_command)
+app.command(name="note", help="Quick-capture a note into state/inbox/ (optional --task).")(
+    note_command
 )
+app.command(name="search", help="Full-text search across brain files via SQLite FTS5.")(
+    search_command
+)
+app.command(name="status", help="Show brain health, counts, and open-loop summary.")(
+    status_command
+)
+app.command(name="diff", help="Show Git diff of the Janus brain repository.")(diff_command)
+app.command(name="revert", help="Safely revert a commit in the Janus brain repository.")(
+    revert_command
+)
+app.command(name="reindex", help="Rebuild .index/janus.db cleanly from Markdown truth.")(
+    reindex_command
+)
+app.command(name="cache-purge", help="Purge ephemeral collector cache files in state/cache/.")(
+    cache_purge_command
+)
+
+# Mythology & dry-wit aliases
+_FUN = "Aliases & Fun"
+app.command(name="look-back", rich_help_panel=_FUN, help="Inspect recent episodic memory logs.")(
+    look_back_command
+)
+app.command(name="look-ahead", rich_help_panel=_FUN, help="Preview active & snoozed open loops.")(
+    look_ahead_command
+)
+app.command(
+    name="gatekeep",
+    rich_help_panel=_FUN,
+    help="Audit permissions, embedded secrets, FTS5, and Git boundaries.",
+)(gatekeep_command)
+app.command(
+    name="gaslight",
+    rich_help_panel=_FUN,
+    help="Alias for reindex: wipe .index/janus.db and rebuild from disk.",
+)(reindex_command)
+app.command(
+    name="amnesia",
+    rich_help_panel=_FUN,
+    help="Alias for cache-purge: evict state/cache/ immediately.",
+)(cache_purge_command)
 
 
 def main() -> None:

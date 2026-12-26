@@ -26,6 +26,30 @@ _MESSAGES: dict[str, dict[HumorMode, str]] = {
         "subtle": "Moved to backlog {count} times. Keep it or let it go?",
         "dry": "We both know you're not doing this ({count}x backlog). Kill it?",
     },
+    "gaslight_done": {
+        "off": (
+            "Deleted .index/janus.db and rebuilt from disk "
+            "({docs} docs, {ledger} ledger items)."
+        ),
+        "subtle": (
+            "Rebuilt index from Markdown truth ({docs} docs, {ledger} ledger items). "
+            "Cursors untouched."
+        ),
+        "dry": (
+            "Memory wiped and gaslit back into reality ({docs} docs, {ledger} ledger items). "
+            "Cursors survived."
+        ),
+    },
+    "amnesia_done": {
+        "off": "Purged {count} cache file(s) from state/cache/.",
+        "subtle": "Cleared {count} ephemeral cache file(s).",
+        "dry": "Instant amnesia: {count} cache file(s) evicted.",
+    },
+    "honest_clean": {
+        "off": "No active, overdue, or graveyard-candidate items.",
+        "subtle": "Zero open loops nagging you. Suspiciously clean.",
+        "dry": "Nothing overdue and no graveyard candidates. Did you actually finish your work?",
+    },
 }
 
 

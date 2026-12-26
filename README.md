@@ -8,15 +8,9 @@ Janus is a local-first, human-editable, harness-agnostic memory runtime and cont
 
 ## Status
 
-**Milestone 0 — Contracts & Guardrails** (in progress/complete):
-- Unified `~/.janus/` layout with Windows-safe filenames, colon-free UTC stamps, and ULIDs
-- Code-enforced write-tier `PermissionGuard` (symlink/junction, traversal, ADS, reserved-name, and case-sensitivity safe)
-- Cross-platform lockfile and Windows-safe atomic file writes
-- `janus.yaml` & `permissions.yaml` strict Pydantic v2 schemas
-- `SecretStore` (`keyring` first, gitignored `.env` fallback, log redaction)
-- Versioned Collector JSON v1, Ledger, Memory, and Wake structured-output contracts
-- Durable `CursorStore` (separate from disposable `.index/`) and TTL `CacheStore`
-- Progressive 5-question `janus init` with optional local `.md`/`.txt` doc seeding and Git initialization
+**Milestone 1 — Markdown Brain, Disposable SQLite FTS5 Index, Git Ops & Core CLI** (complete):
+- **M0:** Unified `~/.janus/` layout, Windows-safe paths/ULIDs, `PermissionGuard`, atomic writes & locking, strict Pydantic v2 configs/contracts, `SecretStore`, `CursorStore`, `CacheStore`, and progressive 6-question `janus init` (optional `--from-file` & `--extra`).
+- **M1:** Permission-gated `BrainFS` (Markdown + YAML frontmatter), canonical per-item `LedgerStore` + auto-rendered `state/ledger.md`, disposable SQLite FTS5 `IndexDB` (self-check + safe query sanitizer), path-scoped `GitOps`, and core CLI (`note`, `search`, `status --honest`, `diff`, `revert`, `look-back`, `look-ahead`, `gatekeep`, `gaslight`/`reindex`, `amnesia`/`cache-purge`).
 
 ## Locked Architecture Decisions
 
