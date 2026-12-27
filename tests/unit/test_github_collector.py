@@ -44,9 +44,9 @@ def test_github_collector_uses_etag_304_and_emits_resolve_on_close() -> None:
     def run1(args: list[str], _env: dict[str, str] | None, _timeout: int) -> GhApiResponse:
         seen_args.append(args)
         endpoint = args[0]
-        if endpoint.startswith("notifications"):
+        if endpoint == "notifications":
             return GhApiResponse(200, {"etag": 'W/"v1"'}, json.dumps(notif_payload))
-        if "assignee:@me" in endpoint:
+        if any("assignee:@me" in arg for arg in args):
             return GhApiResponse(200, {}, json.dumps(assigned_payload))
         return GhApiResponse(200, {}, json.dumps(reviews_payload))
 
@@ -58,13 +58,28 @@ def test_github_collector_uses_etag_304_and_emits_resolve_on_close() -> None:
     assert len(resp1.items) == 2
     assert resp1.items[0].url == "https://github.com/MayenkJoshi37/Janus/pull/7"
 
+    assert seen_args == [
+        ["notifications", "-X", "GET", "-f", "all=false", "-f", "participating=true"],
+        ["search/issues", "-X", "GET", "-f", "q=is:open assignee:@me", "-F", "per_page=30"],
+        [
+            "search/issues",
+            "-X",
+            "GET",
+            "-f",
+            "q=is:open is:pr review-requested:@me",
+            "-F",
+            "per_page=30",
+        ],
+    ]
+    assert all("&" not in arg for call in seen_args for arg in call)
+
     # Run 2: 304 Not Modified on notifications + issue #42 closed -> emits op='resolve'.
     seen_args.clear()
 
     def run2(args: list[str], _env: dict[str, str] | None, _timeout: int) -> GhApiResponse:
         seen_args.append(args)
         endpoint = args[0]
-        if endpoint.startswith("notifications"):
+        if endpoint == "notifications":
             assert "If-None-Match: W/\"v1\"" in args
             return GhApiResponse(304, {"etag": 'W/"v1"'}, "")
         return GhApiResponse(200, {}, json.dumps({"items": []}))
@@ -76,6 +91,7 @@ def test_github_collector_uses_etag_304_and_emits_resolve_on_close() -> None:
     assert resp2.items[0].op == "resolve"
     assert resp2.items[0].kind == "github_resolved"
     assert "42" in resp2.items[0].id
+    assert all("&" not in arg for call in seen_args for arg in call)
 
 
 def test_github_collector_returns_error_when_all_calls_fail() -> None:

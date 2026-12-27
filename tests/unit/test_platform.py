@@ -96,3 +96,24 @@ def test_touch_grass_pause_skips_scheduled_wake(tmp_path: Path) -> None:
     assert res_p.exit_code == 0
     res_r = cli.invoke(app, ["touch-grass", "--home", str(paths.root), "--resume"])
     assert res_r.exit_code == 0
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        ["protocol"],
+        ["schedule"],
+        ["schedule", "preview"],
+        ["notifications"],
+        ["notifications", "register-handler"],
+        ["triage"],
+        ["init"],
+        ["collector"],
+        ["wake"],
+    ],
+)
+def test_cli_help_commands_exit_zero_without_markup_error(cmd: list[str]) -> None:
+    cli = CliRunner()
+    res = cli.invoke(app, [*cmd, "--help"])
+    assert res.exit_code == 0, res.output
+    assert "Usage:" in res.output

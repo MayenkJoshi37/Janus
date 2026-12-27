@@ -6,6 +6,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from janus_wake.cli import init_cmd
 from janus_wake.cli.app import app
 from janus_wake.core.config import load_config
 from janus_wake.core.paths import JanusPaths
@@ -89,3 +90,28 @@ def test_cli_version_flag() -> None:
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0
     assert "janus-wake 0.1.0" in result.output
+
+
+def test_init_cmd_docstring_and_interactive_six_questions(tmp_path: Path) -> None:
+    assert init_cmd.__doc__ is not None
+    assert "6-question" in init_cmd.__doc__
+    assert "5-question" not in init_cmd.__doc__
+
+    home = tmp_path / ".janus"
+    result = runner.invoke(
+        app,
+        ["init", "--home", str(home), "--no-git"],
+        input="Alice\nBackend tools\nShort bullets\nJanus\ndry\nKeep offline\n",
+    )
+    assert result.exit_code == 0, result.output
+    for step in ("1/6", "2/6", "3/6", "4/6", "5/6", "6/6"):
+        assert step in result.output
+
+    cfg = load_config(home / "janus.yaml")
+    assert cfg.user.name == "Alice"
+    assert cfg.humor == "dry"
+    identity_text = (home / "core" / "identity.md").read_text(encoding="utf-8")
+    assert "Backend tools" in identity_text
+    assert "Keep offline" in identity_text
+    assert "Short bullets" in (home / "core" / "preferences.md").read_text(encoding="utf-8")
+    assert (home / "projects" / "janus.md").is_file()

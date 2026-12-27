@@ -1,4 +1,4 @@
-"""Progressive 5-question onboarding command (``janus init``)."""
+"""Progressive 6-question onboarding command (``janus init``)."""
 
 from __future__ import annotations
 

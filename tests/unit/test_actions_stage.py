@@ -13,6 +13,7 @@ import pytest
 from janus_wake.actions.native import GhCommentResponse
 from janus_wake.actions.stage import (
     action_record_filename,
+    check_preconditions,
     execute_staged_action,
     stage_action,
 )
@@ -21,6 +22,7 @@ from janus_wake.core.locking import LockTimeoutError, file_lock
 from janus_wake.core.paths import JanusPaths
 from janus_wake.core.permissions import PermissionDeniedError
 from janus_wake.core.secrets import SecretStore
+from janus_wake.models.actions import StagedAction
 from janus_wake.models.ledger import LedgerItem
 from janus_wake.storage import ledger_store as ledger_store_mod
 from janus_wake.storage.git_ops import GitOps
@@ -421,3 +423,129 @@ def test_case_sensitive_custom_idempotency_keys_isolated_on_windows(tmp_path: Pa
     assert res2.ok is True
     assert res2.status == "executed"
     assert calls == 2
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["risk_keyword_forged", "explicit_tier3_forged", "mutated_same_updated_at"],
+)
+def test_stage3_rejects_tier1_native_when_item_classifies_as_tier3(
+    tmp_path: Path, case: str
+) -> None:
+    paths = _setup_brain(tmp_path)
+    store = LedgerStore(paths)
+    perms = PermissionsConfig(allowed_native_actions=["update_project_note"])
+
+    if case == "risk_keyword_forged":
+        item = LedgerItem(
+            title="Delete production table",
+            project="Janus",
+            action_type="update_project_note",
+            body="Drop stale rows",
+        )
+        store.save(item)
+        staged = StagedAction(
+            item_id=item.id,
+            tier="tier_1_native",
+            action_type="update_project_note",
+            idempotency_key=f"act-{item.id}-0123456789abcdef",
+            item_updated_at=item.updated_at,
+            item_status=item.status,
+            target="projects/janus.md",
+            parameters={"content": "Update"},
+        )
+    elif case == "explicit_tier3_forged":
+        item = LedgerItem(
+            title="Routine sync",
+            project="Janus",
+            action_type="update_project_note",
+            tier="tier_3_escalate",
+            body="Benign title but explicit tier 3",
+        )
+        store.save(item)
+        staged = StagedAction(
+            item_id=item.id,
+            tier="tier_1_native",
+            action_type="update_project_note",
+            idempotency_key=f"act-{item.id}-fedcba9876543210",
+            item_updated_at=item.updated_at,
+            item_status=item.status,
+            target="projects/janus.md",
+            parameters={"content": "Update"},
+        )
+    else:
+        item = LedgerItem(
+            title="Add release note",
+            project="Janus",
+            action_type="update_project_note",
+            body="Safe initially",
+        )
+        store.save(item)
+        staged = stage_action(paths, item.id, permissions=perms)
+        assert staged.tier == "tier_1_native"
+        # Mutate item on disk with identical updated_at so it now classifies as Tier 3.
+        store.save(
+            item.model_copy(
+                update={
+                    "title": "Delete production database",
+                    "body": "Drop all tables",
+                }
+            )
+        )
+
+    pre_ok, failures = check_preconditions(paths, staged, permissions=perms)
+    assert pre_ok is False
+    assert any("Tier 3" in msg for msg in failures)
+
+    res = execute_staged_action(paths, staged, permissions=perms)
+    assert res.ok is False
+    assert res.status == "escalated"
+    assert list(paths.actions_dir.glob("*.json")) == []
+    assert not (paths.projects_dir / "janus.md").exists()
+    reloaded = store.get(item.id)
+    assert reloaded is not None
+    assert reloaded.status == "active"
+
+    # Explicit [H] Tier 2 handoff override on the same Tier 3 item still succeeds.
+    handoff_staged = stage_action(
+        paths, item.id, override_tier="tier_2_handoff", permissions=perms
+    )
+    handoff_res = execute_staged_action(
+        paths, handoff_staged, permissions=perms, clipboard_fn=lambda _: True
+    )
+    assert handoff_res.ok is True
+    assert handoff_res.status == "handoff_dispatched"
+
+
+def test_stage3_stale_or_closed_tier3_reports_precondition_failed_before_escalated(
+    tmp_path: Path,
+) -> None:
+    paths = _setup_brain(tmp_path)
+    store = LedgerStore(paths)
+    perms = PermissionsConfig(allowed_native_actions=["update_project_note"])
+    item = LedgerItem(
+        title="Delete production table",
+        project="Janus",
+        action_type="update_project_note",
+        body="Drop stale rows",
+    )
+    store.save(item)
+    forged = StagedAction(
+        item_id=item.id,
+        tier="tier_1_native",
+        action_type="update_project_note",
+        idempotency_key=f"act-{item.id}-1111222233334444",
+        item_updated_at=item.updated_at - timedelta(seconds=10),
+        item_status=item.status,
+        target="projects/janus.md",
+        parameters={"content": "Update"},
+    )
+    res_stale = execute_staged_action(paths, forged, permissions=perms)
+    assert res_stale.ok is False
+    assert res_stale.status == "precondition_failed"
+
+    store.close(item.id, status="dismissed")
+    forged_closed = forged.model_copy(update={"item_updated_at": item.updated_at})
+    res_closed = execute_staged_action(paths, forged_closed, permissions=perms)
+    assert res_closed.ok is False
+    assert res_closed.status == "precondition_failed"

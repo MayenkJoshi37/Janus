@@ -140,7 +140,7 @@ def notify_unregister_handler() -> None:
 
 
 def protocol_command(uri: Annotated[str, typer.Argument(help="Allowlisted janus:// URI.")]) -> None:
-    """Handle an incoming ``janus://triage[/<ULID>]`` protocol launch safely."""
+    """Handle an incoming ``janus://triage`` or ``janus://triage/<ULID>`` protocol launch safely."""
     try:
         verb, item_id = parse_protocol_uri(uri)
     except ValueError as exc:

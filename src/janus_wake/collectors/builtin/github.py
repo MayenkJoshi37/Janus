@@ -172,8 +172,15 @@ def collect_github(
     include_reviews = bool(request.config.get("include_reviews", True))
 
     # 1. Notifications with conditional ETag.
-    notif_endpoint = f"notifications?all=false&participating={'true' if participating else 'false'}"
-    notif_args = [notif_endpoint]
+    notif_args = [
+        "notifications",
+        "-X",
+        "GET",
+        "-f",
+        "all=false",
+        "-f",
+        f"participating={'true' if participating else 'false'}",
+    ]
     prev_etag = cursor.get("notifications_etag")
     if isinstance(prev_etag, str) and prev_etag:
         notif_args.extend(["-H", f"If-None-Match: {prev_etag}"])
@@ -199,19 +206,32 @@ def collect_github(
     current_open: dict[str, str] = {}
     search_ok = True
 
-    queries: list[tuple[str, str]] = []
+    queries: list[tuple[list[str], str]] = []
     if include_assigned:
-        queries.append(("search/issues?q=is:open+assignee:@me&per_page=30", "github_assigned"))
+        queries.append(
+            (
+                ["search/issues", "-X", "GET", "-f", "q=is:open assignee:@me", "-F", "per_page=30"],
+                "github_assigned",
+            )
+        )
     if include_reviews:
         queries.append(
             (
-                "search/issues?q=is:open+is:pr+review-requested:@me&per_page=30",
+                [
+                    "search/issues",
+                    "-X",
+                    "GET",
+                    "-f",
+                    "q=is:open is:pr review-requested:@me",
+                    "-F",
+                    "per_page=30",
+                ],
                 "github_review_request",
             )
         )
 
-    for endpoint, kind in queries:
-        resp = runner([endpoint], env_overrides, timeout_seconds)
+    for query_args, kind in queries:
+        resp = runner(query_args, env_overrides, timeout_seconds)
         if resp.error:
             errors.append(f"{kind}: {resp.error}")
             search_ok = False

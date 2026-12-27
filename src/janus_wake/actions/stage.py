@@ -290,6 +290,13 @@ def check_preconditions(
         return False, failures
 
     if staged.tier == "tier_1_native":
+        classification = classify_item(current, permissions=perms, config=cfg)
+        if classification.tier == "tier_3_escalate" or bool(classification.risk_flags):
+            failures.append(
+                "Tier 3 item cannot execute as Tier 1 native action "
+                f"(tier={classification.tier}, risk_flags={classification.risk_flags})."
+            )
+
         action_type = normalize_action_type(staged.action_type)
         guard = PermissionGuard(paths.root, perms)
         if not action_type or action_type not in NATIVE_ACTION_TYPES:
@@ -440,6 +447,25 @@ def execute_staged_action(
                     "Tier 3 item requires manual human handling or explicit [H] handoff override."
                 ),
             )
+
+        if (
+            staged.tier == "tier_1_native"
+            and current is not None
+            and current.status not in CLOSED_STATUSES
+            and current.status == staged.item_status
+            and current.updated_at == staged.item_updated_at
+        ):
+            classification = classify_item(current, permissions=perms, config=cfg)
+            if classification.tier == "tier_3_escalate" or bool(classification.risk_flags):
+                return ActionExecutionResult(
+                    ok=False,
+                    status="escalated",
+                    item=current,
+                    message=(
+                        "Tier 3 item requires manual human handling or "
+                        "explicit [H] handoff override."
+                    ),
+                )
 
         # 3. Precondition re-check.
         pre_ok, failures = check_preconditions(

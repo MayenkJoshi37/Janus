@@ -25,18 +25,40 @@ def _validate_secret_key(key: str) -> str:
     return key
 
 
+def _unescape_double_quoted(raw: str) -> str:
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch == "\\" and i + 1 < n:
+            nxt = raw[i + 1]
+            if nxt in ("\\", '"'):
+                out.append(nxt)
+            else:
+                out.append("\\" + nxt)
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 def parse_dotenv(text: str) -> dict[str, str]:
     """Parse a simple KEY=VALUE .env file without external dependencies."""
     entries: dict[str, str] = {}
-    for raw_line in text.splitlines():
+    for raw_line in re.split(r"\r\n|\r|\n", text):
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
         k = k.strip()
         v = v.strip()
-        if len(v) >= 2 and v[0] == v[-1] and v[0] in {"'", '"'}:
-            v = v[1:-1]
+        if len(v) >= 2 and v[0] == v[-1]:
+            if v[0] == "'":
+                v = v[1:-1]
+            elif v[0] == '"':
+                v = _unescape_double_quoted(v[1:-1])
         if k:
             entries[k] = v
     return entries
@@ -48,7 +70,7 @@ def format_dotenv(entries: dict[str, str]) -> str:
     for key, value in entries.items():
         if "\n" in value or "\r" in value:
             raise ValueError(f"Secret value for {key!r} cannot contain newlines")
-        needs_quotes = any(ch in value for ch in (' ', '#', '"', "'", "="))
+        needs_quotes = any(ch.isspace() or ch in ("#", '"', "'", "=", "\\") for ch in value)
         escaped = value.replace("\\", "\\\\").replace('"', '\\"') if needs_quotes else value
         rendered = f'"{escaped}"' if needs_quotes else value
         lines.append(f"{key}={rendered}")
