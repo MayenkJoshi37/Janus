@@ -1,59 +1,104 @@
-# Janus (`janus-wake`)
+# Janus
 
-> Deterministic scripts collect, filter, and index ($0, zero LLM); the LLM only wakes up to reason.
+A local-first memory and context layer for AI coding tools (Antigravity, Claude Code, Cursor, or anything that speaks MCP).
 
-Janus is a local-first, human-editable, harness-agnostic memory runtime and context compiler that sits *underneath* tools like Antigravity, Claude Code, Cursor, or any MCP-compatible harness.
+## The Problem
 
-*(Package name `janus-wake` avoids the PyPI collision with `aio-libs/janus`; the import module is `janus_wake` and the CLI commands are `janus` and `janus-mcp`.)*
+"Always-on" LLM agents burn tokens, money, and attention polling emails, issues, and notes just to find out nothing changed — and dumping huge folders into context wastes even more.
 
-## Documentation
+## The Idea
 
-- [Architecture](docs/architecture.md) — directory layout, 3 loops, canonical ledger vs. disposable index, OS schedulers
-- [Threat Model](docs/threat-model.md) — write tiers, prompt-injection defenses, secret hygiene, `janus://` & MCP boundaries
-- [Writing a Collector](docs/writing-a-collector.md) — 20-line plugin contract guide (JSON v1 over stdin/stdout)
-- [Configuration & Integrations](docs/configuration.md) — `humor: off`, Ollama/RTX 3070 benchmark, Outlook/365 IMAP caveat, Windows scheduling, MCP config
+**Scripts collect, filter, and index for $0. The LLM only wakes up when something actually changed.**
+
+Janus sits underneath your existing tools as a plain-text `~/.janus/` brain you own, edit, and version with Git.
+
+## How It Works
+
+```text
+Collectors ($0)  -->  Filter + Dedup  -->  Empty-Wake Gate  -->  LLM Wake  -->  You Triage
+notes, github,        bots/noise out,       nothing new?         small budget     TUI: approve,
+ics, imap, plugins    salience scored       skip (0 tokens)      BRIEFING.md      snooze, backlog,
+& `janus note`                                                                    dismiss, handoff
+```
+
+- **Markdown is the source of truth.** SQLite FTS5 (`.index/janus.db`) is just a disposable search cache you can wipe and rebuild anytime without losing collector cursors.
+- **Background wakes never take external actions.** On wake, the LLM only consolidates episodic/semantic memory, proposes edits to `core/`, and updates open loops.
+- **Permissions are enforced in Python, not just prompts.** `core/`, `janus.yaml`, `permissions.yaml`, `.env`, and `.git/` are hard-locked from the wake LLM, collectors, and MCP tools.
+- **Human-in-the-loop execution.** In `janus triage`, native actions (project note, GitHub comment, SMTP email) are staged and checked before running; bigger tasks bundle into a handoff for your coding agent; risky ones (deletes, deploys, payments, credentials) escalate automatically.
+
+## What's Included (v0.1.0)
+
+- **Opt-in collectors:** local Markdown vault (`notes`), GitHub via `gh` (`github`), private `.ics` calendars (`ics`), IMAP email (`imap`), manual `janus note`, plus any external script speaking JSON v1 over stdin/stdout.
+- **Wake engine:** token-budgeted `BRIEFING.md`, empty-wake short-circuit, daily token cap, `<untrusted_delta>` prompt-injection framing, and thin `httpx` adapters for Ollama (default `gemma4:e4b-it-qat`), OpenAI-compatible, Anthropic, and Gemini.
+- **Triage TUI (`Textual`):** keyboard queue (`A` approve, `L` snooze, `B` backlog — flags `graveyard-candidate` after 3x, `D` dismiss, `H` handoff override).
+- **`stdio` MCP server (`janus-mcp`):** 6 narrow tools (`get_briefing`, `search_memory`, `get_ledger`, `capture_note`, `resolve_loop`, `propose_core_update`) — no open ports, no direct email/GitHub side effects.
+- **OS automation:** native schedulers (`schtasks` on Windows, `launchd` on macOS, `systemd --user` on Linux), passive toasts (opt-in `janus://triage` click handler), quiet hours, cooldown, and `touch-grass` pause.
+- **Git-native brain:** path-scoped auto-commits that leave your manual edits untouched, plus `janus diff` and `janus revert`.
+- **Configurable tone:** `humor: off | subtle | dry` in `janus.yaml` (never enters `BRIEFING.md`, prompts, JSON, or MCP).
 
 ## Quick Start
 
+Requires Python 3.11+ (and Ollama if running wakes locally).
+
 ```powershell
-# Install locally (or via uv tool install once published)
 uv venv
+.\.venv\Scripts\Activate.ps1
 uv pip install -e ".[dev]"
 
-# Initialize ~/.janus/ (6 quick questions, optional resume/README/CLAUDE.md seed)
+# Set up ~/.janus/ (6 short questions, optional README/CLAUDE.md seed)
 janus init --from-file README.md
 
-# $0 deterministic workflows
-janus note "Benchmark qwen3:8b vs gemma4:e4b-it-qat" --project Janus --task
-janus search "gemma4"
+# $0 workflows
+janus note "Check Ollama model speed" --project Janus --task
+janus search "Ollama"
 janus collect
 janus gatekeep
 janus wake --dry-run
 
-# Interactive keyboard triage (A/L/B/D/H) & aliases
-janus triage
-janus status --honest
-janus procrastinate
-janus touch-grass
-janus gaslight
+# Wake, triage, and maintenance
+janus wake                 # runs LLM only if there's new work
+janus triage               # keyboard TUI
+janus status --honest      # overdue loops & backlog check
+janus procrastinate        # report, snooze, or backlog an item
+janus nuke --dry-run       # clear 3x backlog graveyard items
+janus touch-grass          # pause wakes & pings for 24h (`pause`)
+janus gaslight             # wipe & rebuild FTS5 index (`reindex`)
+janus amnesia              # clear ephemeral cache (`cache-purge`)
 ```
 
-## Status — Milestones 0–7 Complete (v0.1.0)
+To test safely in a throwaway folder first, set `$env:JANUS_HOME = "$env:TEMP\janus-play"`.
 
-- **M0 — Contracts & Guardrails:** Unified `~/.janus/` layout, Windows-safe paths/ULIDs, `PermissionGuard`, atomic writes & locking, strict Pydantic v2 schemas, `SecretStore`, `CursorStore`, `CacheStore`, and progressive `janus init`.
-- **M1 — Brain, FTS5 Index & Core CLI:** Permission-gated `BrainFS`, canonical per-item `LedgerStore` + rendered `state/ledger.md`, disposable SQLite FTS5 `IndexDB`, path-scoped `GitOps`, and core CLI (`note`, `search`, `status`, `diff`, `revert`, `look-back`, `look-ahead`, `gatekeep`, `gaslight`, `amnesia`).
-- **M2 — Collector Runtime:** Hardened JSON v1 runner (timeouts, bounded stdout, minimal env + scoped `secret_env`, durable dedup ring), noise filter & salience scorer, `notes` & `github` collectors, and a real non-Python PowerShell fixture plugin test suite.
-- **M3 — Briefing Compiler & Empty-Wake Gate:** Fast local token estimator, `state/usage.jsonl` savings ledger, bounded `BRIEFING.md` with `<untrusted_delta>` escaping and overflow manifest, due-snoozed wake detection, and `janus wake --dry-run`.
-- **M4 — Wake Engine & LLM Adapters:** Thin `httpx` adapters (Ollama `num_ctx: 8192` + `think: false`, OpenAI-compat, Anthropic, Gemini `x-goog-api-key`), `<think>`/fence JSON extraction, strict `WakePlan`, anti-injection ledger close guard, daily cap circuit-breaker, and path-scoped Git auto-commit.
-- **M5 — Calendar, Email & OS Automation:** `.ics` (`RRULE`/`EXDATE` + `tzdata` DST + ETag), universal IMAP (`UIDVALIDITY`, `BODY.PEEK[]`, MIME/HTML stripping, bulk tagging), Windows Task Scheduler XML (`InteractiveToken`/`StartWhenAvailable`/`IgnoreNew`/`pythonw.exe`), macOS `launchd`, Linux `systemd --user`, passive toast (+ opt-in HKCU `janus://triage`), quiet hours, cooldown, and `janus touch-grass`.
-- **M6 — Textual Triage TUI & 2-Stage/3-Tier Actions:** `TriageApp` (`[A]`, `[L]`, `[B]`, `[D]`, `[H]` override, 3× `graveyard-candidate`), `classifier.py`, `stage.py` (precondition + idempotency), `native.py` (project note, GitHub comment, SMTP), `handoff.py`, `janus procrastinate`, `janus nuke`, and upgraded `janus status --honest`.
-- **M7 — `stdio` MCP Server, Docs & 3-OS CI:** `janus mcp` / `janus-mcp` (`stdio` only, stderr/file logs, Windows UTF-8, 6 narrow tools with `project` filter), architecture/threat-model/collector/config docs, 3-OS GitHub Actions CI matrix (Windows, macOS, Linux), and fresh-wheel install smoke test.
+## MCP Setup
 
-> **Outlook / Microsoft 365 Note:** Gmail and iCloud work with App Passwords over IMAP. Microsoft disabled Basic Auth IMAP for consumer Outlook and most Microsoft 365 org accounts (requiring OAuth2), which is out of scope for v1.
+Point Antigravity, Claude Code, or Cursor at `janus-mcp`:
+
+```json
+{
+  "mcpServers": {
+    "janus": {
+      "command": "janus-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+## Notes & Current Limitations
+
+- **Not on PyPI yet** — install locally with `uv pip install -e .`. The package name is `janus-wake` (since `janus` is taken on PyPI), while the CLI commands are `janus` and `janus-mcp`.
+- **Outlook / Microsoft 365 IMAP:** Gmail and iCloud work with App Passwords. Microsoft disabled Basic Auth IMAP for consumer Outlook and most org accounts; OAuth2 IMAP is out of scope for v1.
+- **No web UI or Docker** by design — plain files, SQLite, terminal UI, native schedulers.
+
+## Docs
+
+- [Architecture](docs/architecture.md)
+- [Threat Model](docs/threat-model.md)
+- [Writing a Collector](docs/writing-a-collector.md)
+- [Configuration & Integrations](docs/configuration.md)
 
 ## Development
 
 ```powershell
-pytest -rs
 ruff check .
+pytest -rs
 ```
